@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Sparkles, Languages, RotateCcw, Loader2, BookOpen, Briefcase, Heart, Coins, Users, Star, Palette, Hash } from 'lucide-react';
 
-// 在 Canvas 預覽環境中，請務必保持為「空字串」。系統會自動提供金鑰！
+// ⚠️ 在 Canvas 預覽環境中，請務必保持為「空字串」。
+// 如果您要部署到 GitHub，請將您的金鑰貼到引號中 (例如: "AIzaSy...")
 const apiKey = "AIzaSyD5Pfeub6bLKw0DRxbUI2GNhhX2m5KCAks"; 
 
 const MeteorShower = () => {
@@ -127,11 +128,16 @@ const App = () => {
 
   const t = i18n[lang];
 
-  // 簡化版的 fetch 機制，移除可能造成手機中斷的 AbortController
   const fetchWithRetry = async (payload, retries = 3, delay = 2000) => {
+    // 💡 核心修復：自動切換模型名稱
+    // 如果有填寫自訂的 apiKey，代表是在外部環境(如 GitHub)執行，使用公開且穩定的 gemini-1.5-flash
+    // 若為空白，則代表在 Canvas 預覽環境，使用內部預覽模型
+    const modelName = apiKey ? "gemini-1.5-flash" : "gemini-2.5-flash-preview-09-2025";
+    const endpointUrl = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`;
+
     for (let i = 0; i < retries; i++) {
       try {
-        const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`, {
+        const response = await fetch(endpointUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload)
@@ -155,7 +161,6 @@ const App = () => {
     setLoading(true);
     setError(null);
     
-    // 手機瀏覽器對音效要求嚴格，加入 try-catch 防止音效阻斷主程式
     try {
       if (audioRef.current) {
         audioRef.current.currentTime = 0;
@@ -223,7 +228,6 @@ const App = () => {
 
       const [_, data] = await Promise.all([minWait, apiCall]);
 
-      // 強健的 JSON 解析：強制提取 {} 中間的內容，忽略 AI 亂加的文字
       const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
       const jsonMatch = rawText.match(/\{[\s\S]*\}/);
       if (!jsonMatch) throw new Error("Invalid JSON format from AI");
@@ -233,7 +237,6 @@ const App = () => {
       await fadeOutAudio();
       setPrediction(parsedResult);
     } catch (err) {
-      // X光除錯模式：將錯誤詳細訊息印在畫面上
       console.error("Prediction Error:", err);
       setError(`${t.errorText} (Debug info: ${err.message})`);
       if (audioRef.current) {
@@ -373,7 +376,6 @@ const App = () => {
               <Sparkles className="w-8 h-8" />{t.btnText}
             </button>
             
-            {/* 錯誤訊息：會顯示詳細的錯誤原因，方便找 Bug */}
             {error && (
               <div className="mt-4 p-4 bg-red-900/50 border border-red-500/50 rounded-xl text-center">
                 <p className="text-yellow-400 font-medium">{error}</p>
